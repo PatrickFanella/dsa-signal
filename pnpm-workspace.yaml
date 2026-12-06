@@ -3,3 +3,9 @@ packages:
   - web
 patchedDependencies:
   matrix-js-sdk@42.0.0: patches/matrix-js-sdk@42.0.0.patch
+
+overrides:
+  # ts-morph 27 (through @atproto/lex-builder) asks for minimatch ^10;
+  # minimatch before 11.0.1 has GHSA-g3hv-75wg-m249. @ts-morph/common calls
+  # only minimatch(path, pattern). Drop this once lex-builder takes ts-morph 28.
+  "@ts-morph/common>minimatch": ^11.0.10

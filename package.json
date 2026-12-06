@@ -18,6 +18,6 @@
   "devDependencies": {
     "eslint": "^9.39.5",
     "vitest": "^4.1.12",
-    "yaml": "2.8.2"
+    "yaml": "2.8.4"
   }
 }
