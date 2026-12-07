@@ -3,19 +3,14 @@
 # this organization merge themselves, so anything that needs review or a code
 # change is ignored here and updated by hand.
 version: 2
-# Dependabot reaches only the hosts declared here; without this entry its
-# proxy refused git.subcult.tv ("egress not allowlisted", HTTP 403) and
-# every npm update failed on @dsaslate/foundation-client. The package is
-# public, so no credentials.
-registries:
-  gitea-npm:
-    type: npm-registry
-    url: https://git.subcult.tv/api/packages/subculture-collective/npm/
+# The organization npm registry (git.subcult.tv) is not declared: Dependabot
+# accepts an npm-registry entry only with credentials, and the fleet has no
+# read-only package token yet. Until one is stored as a Dependabot secret,
+# npm updates fail on @dsaslate/foundation-client (HTTP 403 from the proxy);
+# github-actions updates are not affected.
 updates:
   - package-ecosystem: npm
     directory: /
-    registries:
-      - gitea-npm
     schedule:
       interval: monthly
     open-pull-requests-limit: 1
