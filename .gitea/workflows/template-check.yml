@@ -18,6 +18,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # Runner jobs share the host's Docker daemon, so a fixture left by a
+      # cancelled or killed job outlives it. No job runs longer than 30 minutes.
+      - name: Remove integration-test containers older than two hours
+        run: |
+          cutoff=$(( $(date +%s) - 7200 ))
+          docker ps -aq --filter label=dsa-signal.integration-test |
+            while read -r id; do
+              created=$(date -d "$(docker inspect --format '{{.Created}}' "$id")" +%s)
+              if [ "$created" -lt "$cutoff" ]; then docker rm -f "$id"; fi
+            done
       - name: Pull locked Postgres image
         run: docker pull "$(sed -n 's/^POSTGRES_IMAGE=//p' deploy/locks/images.env)"
       - name: Verify template baseline
@@ -30,3 +40,8 @@ jobs:
             fi
           fi
           exec tini -s -- make verify
+      - name: Remove this job's integration-test containers
+        if: always()
+        run: |
+          docker ps -aq --filter "label=dsa-signal.ci-run=${GITHUB_RUN_ID}" --filter "label=dsa-signal.ci-job=${GITHUB_JOB}" |
+            xargs -r docker rm -f

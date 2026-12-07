@@ -42,9 +42,15 @@ const securityDrillOwnerPid = process.env.DSA_SECURITY_DRILL_OWNER_PID;
 const securityDrillOwnerStart = process.env.DSA_SECURITY_DRILL_OWNER_START;
 if (securityDrillRunId && (!/^[a-f0-9]{32}$/.test(securityDrillOwner ?? '') || !/^[1-9][0-9]*$/.test(securityDrillOwnerPid ?? '') || !/^[1-9][0-9]*$/.test(securityDrillOwnerStart ?? ''))) throw new Error('security drill owner labels are missing or invalid');
 const container = securityDrillRunId ? `dsa-signal-security-drill-${securityDrillRunId}` : `dsa-signal-test-${suffix}`; const runtime = `cp_runtime_${suffix}`; const retention = `cp_retain_${suffix}`; const revocation = `cp_revoke_${suffix}`;
+// In CI, label the fixture with its run and job so a cleanup step can remove it
+// when this process never reaches afterAll (failed hook, cancellation, timeout).
+function ciRunLabels(): Record<string, string> {
+  const run = process.env.GITHUB_RUN_ID; const job = process.env.GITHUB_JOB;
+  return run && job && /^[0-9]{1,20}$/.test(run) && /^[A-Za-z0-9_-]{1,64}$/.test(job) ? { 'dsa-signal.ci-run': run, 'dsa-signal.ci-job': job } : {};
+}
 const containerLabels = securityDrillRunId
   ? { 'dsa-signal.security-drill': securityDrillRunId, 'dsa-signal.security-drill-owner': securityDrillOwner!, 'dsa-signal.security-drill-owner-pid': securityDrillOwnerPid!, 'dsa-signal.security-drill-owner-start': securityDrillOwnerStart! }
-  : { 'dsa-signal.integration-test': suffix, 'dsa-signal.integration-test-container': container };
+  : { 'dsa-signal.integration-test': suffix, 'dsa-signal.integration-test-container': container, ...ciRunLabels() };
 const evidenceKeyIds = ['v1'] as const;
 const frozenPreTask5Migration0002Checksum = '176cacc0b4a0972421bda9335e3b10ce8cfbb1b50d68147d3c076aca780bdb04';
 let pool: Pool;
@@ -75,7 +81,7 @@ async function removeOwnedContainer(): Promise<void> {
   const id = containerId;
   const [actualId, name, ...labels] = (await docker('inspect', '--format', '{{.Id}}|{{.Name}}|{{range $key, $value := .Config.Labels}}{{$key}}={{$value}}|{{end}}', id)).split('|');
   const expectedLabels = Object.entries(containerLabels).map(([key, value]) => `${key}=${value}`).sort();
-  if (actualId !== id || name !== `/${container}` || labels.filter(Boolean).sort().join('|') !== expectedLabels.join('|')) throw new Error(`refusing to remove container with unexpected ownership: ${id}`);
+  if (actualId !== id || name !== `/${container}` || labels.filter(Boolean).sort().join('|') !== expectedLabels.join('|')) throw new Error(`refusing to remove container with unexpected ownership: ${id} (name ${name}, labels ${labels.filter(Boolean).sort().join(',')}; expected /${container}, ${expectedLabels.join(',')})`);
   await docker('rm', '-f', id);
   try { await docker('inspect', id); } catch (error: unknown) { if (isExactContainerAbsence(error, id)) { containerId = undefined; return; } throw error; }
   throw new Error(`container remains after cleanup: ${id}`);
